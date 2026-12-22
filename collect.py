@@ -12,6 +12,9 @@ LABELS = {
     "5": "hands_on_head",
     "6": "one_hand_up",
     "7": "hands_on_hips",
+    "8": "sitting",
+    "9": "arms_crossed",
+    "0": "leg_raise",
 }
 
 model = YOLO("yolov8n-pose.pt")
@@ -26,7 +29,7 @@ if new_file:
 current = None
 counts = {name: 0 for name in LABELS.values()}
 
-print("Keys: 1=standing 2=hands_up 3=arms_out 4=squat 5=hands_on_head 6=one_hand_up 7=hands_on_hips | s=stop | q=quit")
+print("Keys: 8=sitting 9=arms_crossed 0=leg_raise (1-7 as before) | s=stop | q=quit")
 
 while True:
     ok, frame = cap.read()
@@ -37,14 +40,16 @@ while True:
     annotated = result.plot()
 
     if current and result.keypoints is not None and len(result.keypoints.xy) > 0:
-        feats = make_features(result.keypoints.xy[0].cpu().numpy())
-        if feats is not None:
-            writer.writerow([current] + feats.tolist())
-            counts[current] += 1
+        points = result.keypoints.xy[0].cpu().numpy()
+        # only save frames where shoulders to ankles are all detected
+        if len(points) == 17 and all(p.any() for p in points[5:17]):
+            feats = make_features(points)
+            if feats is not None:
+                writer.writerow([current] + feats.tolist())
+                counts[current] += 1
 
-    status = f"Recording: {current}" if current else "Not recording"
+    status = f"Recording: {current} ({counts[current]})" if current else "Not recording"
     cv2.putText(annotated, status, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
-    cv2.putText(annotated, str(counts), (10, 65), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 1)
     cv2.imshow("Collect", annotated)
 
     key = chr(cv2.waitKey(1) & 0xFF)
